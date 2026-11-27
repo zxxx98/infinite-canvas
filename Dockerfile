@@ -1,24 +1,20 @@
 # 构建 Vite 前端产物。
-FROM oven/bun:1.3.13 AS web-build
+FROM node:24-bookworm-slim AS web-build
 
-WORKDIR /app/web
-COPY web/package.json web/bun.lock ./
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --cache-dir=/root/.bun/install/cache
-COPY VERSION /app/VERSION
-COPY CHANGELOG.md /app/CHANGELOG.md
-COPY web ./
-RUN bun run build
-
-# 运行镜像：启动服务端并托管静态前端。
-FROM node:22-alpine
+RUN npm install --global pnpm@12.6.0
 
 WORKDIR /app
-COPY --from=web-build /app/web/dist /app/web/dist
-COPY server /app/server
+COPY . .
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
+RUN pnpm --filter @infinite-canvas/web build
+
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+COPY --from=web-build /app/apps/web/dist /app/apps/web/dist
+COPY apps/web/server /app/apps/web/server
 
 ENV PORT=3000
-ENV STATIC_DIR=/app/web/dist
 ENV DB_PATH=/data/app.db
-
 EXPOSE 3000
-CMD ["node", "--no-warnings", "/app/server/index.js"]
+CMD ["node", "/app/apps/web/server/index.mjs"]

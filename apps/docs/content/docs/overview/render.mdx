@@ -1,0 +1,27 @@
+---
+title: Render 部署
+description: 使用 Render 部署无限画布
+---
+
+# Render 部署
+
+此仓库的 Render 配置部署带账号的 Web 版，画布与素材保存在访问者的浏览器。
+
+点击下面链接即可部署到 Render：
+
+[部署到 Render](https://render.com/deploy?repo=https://github.com/zxxx98/infinite-canvas)
+
+## 部署步骤
+
+1. 点击 `Deploy to Render`。
+2. 登录 Render，并按页面提示连接 GitHub。
+3. 填写 `ADMIN_PASSWORD` 后确认部署。新数据库的管理员用户名默认为 `admin`。
+
+部署完成后，打开 Render 分配的 `.onrender.com` 域名即可访问。
+
+## 免费版说明
+
+默认使用 Render 免费 Web Service：
+
+- 空闲约 15 分钟后会休眠，下次访问会自动唤醒。
+- 免费服务没有持久磁盘，重启或重新部署可能清空账号和渠道。长期使用请给 Web 服务配置持久磁盘并将 `DB_PATH` 指到该磁盘，或使用带数据挂载的 Docker 部署。
