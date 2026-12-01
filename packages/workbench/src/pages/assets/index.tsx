@@ -8,6 +8,8 @@ import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
+import { AccountAssets } from "./account-assets";
+import { assetPageSize, filterAssets, sortLabels } from "./asset-list";
 import { AssetServerSync, type AssetSyncAccount, type AssetSyncRequest } from "./asset-server-sync";
 import { AssetEditor } from "./asset-editor";
 import { AssetDialog } from "./asset-dialog";
@@ -27,8 +29,6 @@ import { AssetFolderMoveDialog, AssetFolderNameDialog, type AssetMoveTarget } fr
 import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFolder, folderChildren, folderLatestUpdatedAt, folderPath } from "@workbench/lib/asset-folders";
 
 const kindFilterLabels: Record<AssetKind | "all" | "folder", string> = { all: "全部类型", folder: "文件夹", text: "文本", image: "图片", video: "视频", audio: "音频" };
-const sortLabels = { newest: "最新添加", oldest: "最早上传", name: "名称排序" } as const;
-const assetPageSize = 10;
 type AssetSort = keyof typeof sortLabels;
 type AssetMenuTarget =
     | { kind: "blank" }
@@ -62,6 +62,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
     const [visibleCount, setVisibleCount] = useState(assetPageSize);
     const loadMoreRef = useRef<HTMLDivElement>(null);
     const [editor, setEditor] = useState<{ asset: Asset; trigger: HTMLElement | null } | null>(null);
+    const [accountPreview, setAccountPreview] = useState<Asset | null>(null);
     const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
     const [folderDialog, setFolderDialog] = useState<{ mode: "create"; parentId: string | null } | { mode: "rename"; folder: AssetFolder } | null>(null);
     const [moving, setMoving] = useState<AssetMoveTarget | null>(null);
@@ -97,16 +98,10 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
 
     const filteredAssets = useMemo(() => {
         const query = keyword.trim().toLowerCase();
-        const folderOnly = kindFilter === "folder";
         const source = currentFolder === allAssetsFolderId
             ? (query ? validAssets : [])
             : validAssets.filter((asset) => assetFolderId(asset, folders) === currentFolder);
-        return (folderOnly ? [] : source)
-            .filter((asset) => kindFilter === "all" || asset.kind === kindFilter)
-            .filter((asset) => !query || assetSearchText(asset).includes(query))
-            .sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, "zh-CN")
-                : sort === "oldest" ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
-                    : Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+        return filterAssets(source, { keyword, kind: kindFilter, sort });
     }, [validAssets, folders, currentFolder, keyword, kindFilter, sort]);
 
     const visibleAssets = useMemo(() => filteredAssets.slice(0, visibleCount), [filteredAssets, visibleCount]);
@@ -210,10 +205,11 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
     const downloadAsset = async (asset: Asset) => {
         if (asset.kind !== "image" && asset.kind !== "video" && asset.kind !== "audio") return;
         const pageSignal = downloads.current?.signal;
-        if (!pageSignal || pageSignal.aborted || !useAssetStore.getState().assets.includes(asset)) return;
+        const local = asset !== accountPreview;
+        if (!pageSignal || pageSignal.aborted || (local && !useAssetStore.getState().assets.includes(asset))) return;
         const controller = new AbortController();
         const signal = AbortSignal.any([pageSignal, controller.signal]);
-        const unsubscribe = useAssetStore.subscribe((state) => { if (!state.assets.includes(asset)) controller.abort(); });
+        const unsubscribe = local ? useAssetStore.subscribe((state) => { if (!state.assets.includes(asset)) controller.abort(); }) : undefined;
         try {
             const blob = asset.kind === "image" ? await readImageBlob(asset.data.storageKey, asset.data.dataUrl, { signal }) : await readMediaBlob(asset.data.storageKey, asset.data.url, { signal });
             signal.throwIfAborted();
@@ -224,7 +220,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
             console.error("[assets] download", error);
             toast.error("下载失败，请稍后重试", workbenchMessageOptions.error);
         } finally {
-            unsubscribe();
+            unsubscribe?.();
         }
     };
 
@@ -365,7 +361,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
         <div className="flex h-full flex-col overflow-hidden bg-background text-stone-900 dark:text-stone-100">
             <main className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] px-6 py-6 [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.14)_1px,transparent_1px)]"
                 onContextMenu={(event) => {
-                    if (event.target instanceof Element && event.target.closest("header, [data-asset-card], [data-folder-card]")) return;
+                    if (event.target instanceof Element && event.target.closest("header, [data-asset-card], [data-folder-card], [data-account-assets]")) return;
                     openContextMenu(event, { kind: "blank" });
                 }}>
                 <div className="mx-auto w-full max-w-[1600px]">
@@ -428,6 +424,10 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
                         <button type="button" className="asset-breadcrumb ml-auto" onClick={stopSelecting}>取消</button>
                     </div> : null}
 
+                    {syncAccount && currentFolder === allAssetsFolderId && !selecting && <>
+                        <AccountAssets account={syncAccount} filter={{ keyword, kind: kindFilter, sort }} onPreview={setAccountPreview} />
+                        <h2 className="mt-6 mb-0 text-base font-semibold">本机资产</h2>
+                    </>}
                     <div className="mt-6 flex flex-col gap-5">
                         {visibleFolders.length ? <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                             {visibleFolders.map((folder) => <FolderCard key={folder.id} folder={folder} count={folderCounts.get(folder.id) ?? 0}
@@ -465,7 +465,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
 
             {editor && <AssetEditor asset={editor.asset} trigger={editor.trigger} onClosed={() => setEditor((current) => current === editor ? null : current)} />}
 
-            <AssetDetailDialog asset={previewAsset} onClose={() => setPreviewAsset(null)} onCopy={copyAssetText} onDownload={downloadAsset} />
+            <AssetDetailDialog asset={accountPreview ?? previewAsset} onClose={() => { setPreviewAsset(null); setAccountPreview(null); }} onCopy={copyAssetText} onDownload={downloadAsset} />
 
             <AssetFolderNameDialog open={Boolean(folderDialog)} title={folderDialog?.mode === "rename" ? "重命名文件夹" : "新建文件夹"}
                 initialName={folderDialog?.mode === "rename" ? folderDialog.folder.name : ""}
@@ -568,6 +568,7 @@ function AssetCard({ asset, selecting, selected, onSelect, onOpen, menuItems, on
 }
 
 function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asset | null; onClose: () => void; onCopy: (asset: Asset) => void; onDownload: (asset: Asset) => void }) {
+    const opener = useRef<HTMLElement | null>(null);
     const [originalUrl, setOriginalUrl] = useState<string>();
     const [originalError, setOriginalError] = useState(false);
     useEffect(() => {
@@ -605,6 +606,13 @@ function AssetDetailDialog({ asset, onClose, onCopy, onDownload }: { asset: Asse
         <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-[1000] bg-black/45" />
             <Dialog.Content aria-describedby={undefined}
+                onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+                onCloseAutoFocus={(event) => {
+                    if (opener.current?.isConnected) {
+                        event.preventDefault();
+                        opener.current.focus({ preventScroll: true });
+                    }
+                }}
                 className="asset-detail workbench-dialog fixed top-1/2 left-1/2 z-[1000] w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-(--workbench-elevated-panel) p-5 text-(--workbench-elevated-text) outline-none">
                 <Dialog.Close aria-label="关闭" className="absolute right-3 top-3 grid size-8 place-items-center rounded text-current/50 hover:bg-muted hover:text-current"><X aria-hidden className="size-5" /></Dialog.Close>
                 {asset ? <div className="flex h-[min(520px,68vh)] flex-col gap-3">
@@ -639,10 +647,6 @@ function folderAge(assets: Asset[], folders: AssetFolder[], folder: AssetFolder)
     if (latest === undefined) return undefined;
     const days = Math.max(0, Math.floor((Date.now() - latest) / 86_400_000));
     return days === 0 ? "今天" : `${days} 天`;
-}
-
-function assetSearchText(asset: Asset) {
-    return [asset.title, asset.source || "", asset.note || "", asset.kind === "text" ? asset.data.content : asset.data.mimeType].join(" ").toLowerCase();
 }
 
 function folderErrorMessage(error: unknown) {

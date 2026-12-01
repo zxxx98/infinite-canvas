@@ -1,24 +1,30 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download, LoaderCircle } from "lucide-react";
 import { saveAs } from "file-saver";
 import { toast } from "sonner";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { flushAssetWrites, useAssetStore } from "@workbench/stores/use-asset-store";
+import { flushAssetWrites, useAssetStore, type Asset, type AssetFolder } from "@workbench/stores/use-asset-store";
 import { foldersForAssets } from "@workbench/lib/asset-folders";
 import { AssetDialog } from "./asset-dialog";
 import { createAssetPackage } from "./asset-transfer";
 
 export type AssetSyncAccount = {
+    id: string;
     username: string;
+    list: (signal: AbortSignal) => Promise<{ assets: Asset[]; folders: AssetFolder[] }>;
     upload: (archive: Blob, signal: AbortSignal, selection: boolean) => Promise<void>;
     download: (signal: AbortSignal) => Promise<Blob>;
 };
+
+export const accountAssetsKey = (account: AssetSyncAccount) => ["account-assets", account.id] as const;
 
 export type AssetSyncRequest = { ids: Set<string> | null; trigger: HTMLElement | null };
 
 export function AssetServerSync({ account, request, onClose, onSelectAssets }: { account: AssetSyncAccount; request: AssetSyncRequest | null; onClose: () => void; onSelectAssets: () => void }) {
     const description = useId();
+    const queryClient = useQueryClient();
     const transfer = useRef<AbortController | null>(null);
     const [busy, setBusy] = useState<"upload" | "download" | null>(null);
     const [error, setError] = useState("");
@@ -51,6 +57,7 @@ export function AssetServerSync({ account, request, onClose, onSelectAssets }: {
                 if (ids && (!items.length || items.length !== ids.size)) throw new Error("所选素材已发生变化，请重新选择");
                 const archive = await createAssetPackage(items, ids ? foldersForAssets(folders, items) : folders, signal);
                 await account.upload(archive, signal, !!ids);
+                void queryClient.invalidateQueries({ queryKey: accountAssetsKey(account) });
                 signal.throwIfAborted();
                 toast.success(`已同步 ${items.length} 个资产到 ${account.username}`, workbenchMessageOptions.success);
             } else {

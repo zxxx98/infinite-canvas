@@ -2,9 +2,24 @@ import { randomUUID } from "node:crypto";
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { AssetPackageError, mergeAssetPackage } from "./merge-asset-package.mjs";
+import { AssetPackageError, mergeAssetPackage, readPackage, resourceId } from "./merge-asset-package.mjs";
+
+// 清单只传展示字段。浏览器打开素材后，再按账号和资产 ID 取原件。
+function accountAsset(asset, userId) {
+    const { id, kind, title, folderId, createdAt, updatedAt } = asset;
+    const base = { id, kind, title, folderId, createdAt, updatedAt, coverUrl: "" };
+    if (kind === "text") return { ...base, data: { content: asset.data.content } };
+    const field = kind === "image" ? "dataUrl" : "url";
+    const original = asset.data[field];
+    const url = asset.data.storageKey || original?.startsWith("data:")
+        ? `/api/users/${encodeURIComponent(userId)}/assets/original?id=${encodeURIComponent(id)}`
+        : /^https?:\/\//i.test(original) ? original : undefined;
+    const { width, height, bytes, mimeType } = asset.data;
+    return { ...base, data: { width, height, bytes, mimeType, [field]: url } };
+}
 
 export function accountAssetPackages(directory) {
     const pending = new Map();
@@ -13,6 +28,48 @@ export function accountAssetPackages(directory) {
     return {
         remove(user) {
             rmSync(pathFor(user), { force: true });
+        },
+        async browse(res, user, id, sendJson) {
+            const path = pathFor(user);
+            const controller = new AbortController();
+            const cancel = () => controller.abort();
+            res.once("close", cancel);
+            try {
+                if (!existsSync(path)) {
+                    if (id === null) return sendJson(res, 200, { assets: [], folders: [] });
+                    return sendJson(res, 404, { message: "账号中没有这个素材" });
+                }
+                const { assets, folders, files } = await readPackage(path, controller.signal);
+                if (id === null) {
+                    return sendJson(res, 200, { assets: assets.map(asset => accountAsset(asset, user.id)), folders });
+                }
+                const asset = assets.find(item => item.id === id);
+                if (!asset || asset.kind === "text") return sendJson(res, 404, { message: "账号中没有这个素材原件" });
+                const file = files.get(resourceId(asset));
+                const inline = asset.kind === "image" ? asset.data.dataUrl : asset.data.url;
+                if (!file && !inline?.startsWith("data:")) return sendJson(res, 404, { message: "账号中没有这个素材原件" });
+                const mime = file?.file.mimeType || asset.data.mimeType;
+                res.setHeader("content-type", /^(image|audio|video)\/[a-z0-9.+-]+$/i.test(mime) ? mime : "application/octet-stream");
+                res.setHeader("content-disposition", "attachment");
+                res.setHeader("content-security-policy", "sandbox; default-src 'none'");
+                res.setHeader("x-content-type-options", "nosniff");
+                res.setHeader("cache-control", "no-store");
+                if (file) {
+                    res.setHeader("content-length", file.file.bytes);
+                    await file.entry.getData(Writable.toWeb(res), { signal: controller.signal });
+                } else {
+                    const response = await fetch(inline, { signal: controller.signal });
+                    await pipeline(Readable.fromWeb(response.body), res, { signal: controller.signal });
+                }
+            } catch {
+                if (res.destroyed) return;
+                if (res.headersSent) return res.destroy();
+                res.removeHeader("content-length");
+                res.removeHeader("content-disposition");
+                return sendJson(res, 500, { message: "暂时无法读取账号资产，请刷新后重试" });
+            } finally {
+                res.off("close", cancel);
+            }
         },
         async transfer(req, res, user, requireUser, sendJson) {
             const path = pathFor(user);

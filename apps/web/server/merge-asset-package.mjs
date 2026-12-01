@@ -10,7 +10,7 @@ function check(valid) {
     if (!valid) throw new AssetPackageError("资产包内容无效，请检查素材和文件夹后重试");
 }
 
-function resourceId(asset) {
+export function resourceId(asset) {
     if (asset.kind === "text") return null;
     if (asset.data.storageKey) return (asset.kind === "image" ? "images:" : "media:") + asset.data.storageKey;
     const url = asset.kind === "image" ? asset.data.dataUrl : asset.data.url;
@@ -18,7 +18,7 @@ function resourceId(asset) {
     return null;
 }
 
-async function readPackage(path, signal) {
+export async function readPackage(path, signal) {
     const source = await openAsBlob(path);
     const reader = new ZipReader(new BlobReader(source), { useWebWorkers: false, checkOverlappingEntry: true, checkCrc32: true, signal });
     try {

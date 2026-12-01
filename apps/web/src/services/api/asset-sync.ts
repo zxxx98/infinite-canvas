@@ -1,11 +1,12 @@
-import { webUser } from "./auth";
+import type { StoredAsset, StoredAssetFolder } from "@infinite-canvas/shared/asset-package";
+import { webApi, webUser } from "./auth";
 
 export function currentAssetSyncAccount() {
     if (!webUser) return undefined;
-    const url = `/api/users/${encodeURIComponent(webUser.id)}/assets/package`;
+    const libraryUrl = `/api/users/${encodeURIComponent(webUser.id)}/assets`;
 
     async function request(signal: AbortSignal, archive?: Blob, selection = false) {
-        const response = await fetch(url, {
+        const response = await fetch(`${libraryUrl}/package`, {
             method: archive ? (selection ? "PATCH" : "PUT") : "GET",
             body: archive,
             signal,
@@ -22,7 +23,11 @@ export function currentAssetSyncAccount() {
     }
 
     return {
+        id: webUser.id,
         username: webUser.username,
+        list(signal: AbortSignal) {
+            return webApi<{ assets: StoredAsset[]; folders: StoredAssetFolder[] }>(libraryUrl, "GET", undefined, signal);
+        },
         async upload(archive: Blob, signal: AbortSignal, selection: boolean) {
             const response = await request(signal, archive, selection);
             const receipt = await response.json().catch(() => null);

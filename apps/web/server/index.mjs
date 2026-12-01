@@ -210,12 +210,14 @@ async function handleApi(req, res, url) {
     const { pathname } = url;
     const method = req.method || "GET";
 
-    const assetPackage = pathname.match(/^\/api\/users\/([^/]+)\/assets\/package$/);
+    const assetPackage = pathname.match(/^\/api\/users\/([^/]+)\/assets(?:\/(package|original))?$/);
     if (assetPackage) {
         const user = requireUser(req, res);
         if (!user) return;
         if (assetPackage[1] !== user.id) return sendJson(res, 403, { message: "登录账号已变更，请刷新页面" });
-        return assetPackages.transfer(req, res, user, requireUser, sendJson);
+        if (assetPackage[2] === "package") return assetPackages.transfer(req, res, user, requireUser, sendJson);
+        if (method !== "GET") return sendJson(res, 405, { message: "资产浏览只支持读取" });
+        return assetPackages.browse(res, user, assetPackage[2] === "original" ? url.searchParams.get("id") ?? "" : null, sendJson);
     }
 
     if (pathname.startsWith("/api/proxy/")) {
