@@ -2,32 +2,14 @@ import { z } from "zod";
 import { StorageError } from "./storage-data.js";
 import { remoteVideoIdentitySchema, videoChannelFingerprintSchema } from "./model-http.js";
 import type { ArchiveResource } from "./work-archive.js";
+import { assetFolderSchema, assetMediaSchema as media, assetSchema, defaultAssetFolderId, validAssetFolders, type StoredAsset, type StoredAssetFolder } from "./asset-package.js";
+
+export { assetFolderSchema, assetSchema, defaultAssetFolderId };
+export type { StoredAsset, StoredAssetFolder, StoredMediaAsset } from "./asset-package.js";
 
 const text = z.string();
 const number = z.number();
 const key = text.min(1).optional();
-const media = z.object({ storageKey: key, width: number, height: number, bytes: number, mimeType: text });
-const defaultAssetFolderId = "default";
-const asset = z.object({
-    id: text.min(1), title: text, coverUrl: text, createdAt: text, updatedAt: text,
-    folderId: text.min(1).optional(),
-    source: text.optional(), note: text.optional(),
-    metadata: z.custom<Record<string, unknown>>((v) => typeof v === "object" && v !== null && !Array.isArray(v)).optional(),
-});
-export const assetFolderSchema = z.object({
-    id: text.min(1), name: text.min(1), parentId: text.min(1).nullable(), createdAt: text, updatedAt: text,
-}).strict();
-export type StoredAssetFolder = z.infer<typeof assetFolderSchema>;
-export { defaultAssetFolderId };
-export const assetSchema = z.discriminatedUnion("kind", [
-    asset.extend({ kind: z.literal("text"), data: z.object({ content: text }) }),
-    asset.extend({ kind: z.literal("image"), data: media.extend({ dataUrl: text.optional() }) }),
-    asset.extend({ kind: z.literal("video"), data: media.extend({ url: text.optional() }) }),
-    asset.extend({ kind: z.literal("audio"), data: media.extend({ url: text.optional() }) }),
-]);
-
-export type StoredAsset = z.infer<typeof assetSchema>;
-export type StoredMediaAsset = Exclude<StoredAsset, { kind: "text" }>;
 const assetLibraryFoldersSchema = z.array(assetFolderSchema).optional();
 export const assetLibraryEditsSchema = z.object({
     put: z.array(assetSchema),
@@ -43,24 +25,8 @@ function currentAssetLibrary(library: unknown) {
     const parsed = assetLibrarySchema.safeParse(library);
     if (!parsed.success || (parsed.data.version !== undefined && parsed.data.version !== 0) ||
         new Set(parsed.data.state.assets.map((item) => item.id)).size !== parsed.data.state.assets.length) throw new StorageError("STORAGE_INVALID");
-    if (parsed.data.state.folders) assertAssetFolders(parsed.data.state.folders);
+    if (parsed.data.state.folders && !validAssetFolders(parsed.data.state.folders)) throw new StorageError("STORAGE_INVALID");
     return library as typeof parsed.data;
-}
-
-/** 文件夹只描述树结构；默认文件夹由客户端固定展示，不写入库记录。 */
-function assertAssetFolders(folders: StoredAssetFolder[]) {
-    const byId = new Map(folders.map((folder) => [folder.id, folder]));
-    if (byId.size !== folders.length || byId.has(defaultAssetFolderId)) throw new StorageError("STORAGE_INVALID");
-    for (const folder of folders) {
-        if (folder.parentId !== null && folder.parentId !== defaultAssetFolderId && !byId.has(folder.parentId)) throw new StorageError("STORAGE_INVALID");
-        const seen = new Set([folder.id]);
-        let parentId = folder.parentId;
-        while (parentId && parentId !== defaultAssetFolderId) {
-            if (seen.has(parentId)) throw new StorageError("STORAGE_INVALID");
-            seen.add(parentId);
-            parentId = byId.get(parentId)?.parentId ?? null;
-        }
-    }
 }
 
 function applyFolderEdits(folders: StoredAssetFolder[], edits: NonNullable<AssetLibraryEdits["folders"]>, assets: StoredAsset[]) {
@@ -73,7 +39,7 @@ function applyFolderEdits(folders: StoredAssetFolder[], edits: NonNullable<Asset
         return replacement ?? item;
     });
     const result = [...changed.values(), ...next];
-    assertAssetFolders(result);
+    if (!validAssetFolders(result)) throw new StorageError("STORAGE_INVALID");
     for (const id of removed) if (assets.some((item) => item.folderId === id)) throw new StorageError("STORAGE_INVALID");
     return result;
 }

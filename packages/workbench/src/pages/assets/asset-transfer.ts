@@ -1,24 +1,15 @@
 import { saveAs } from "file-saver";
 import { strFromU8, unzipSync } from "fflate";
 import { nanoid } from "nanoid";
-import { z } from "zod";
+import { assetPackageSchema, validAssetFolders, type AssetPackage } from "@infinite-canvas/shared/asset-package";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 import { archiveResourceId } from "@infinite-canvas/shared/work-archive";
 import { serializeAsset } from "@workbench/lib/asset-utils";
-import { assetFolderSchema, assetResources, assetSchema, defaultAssetFolderId } from "@infinite-canvas/shared/sync-records";
+import { assetResources, defaultAssetFolderId } from "@infinite-canvas/shared/sync-records";
 import { createZip } from "@workbench/lib/zip";
 import { readImageBlob, saveImageBlob } from "@workbench/services/image-storage";
 import { readMediaBlob, uploadMediaFile } from "@workbench/services/file-storage";
 import { appendImportedAssets, flushAssetWrites, useAssetStore, type Asset, type AssetFolder } from "@workbench/stores/use-asset-store";
-
-const manifestSchema = z.object({
-    app: z.literal("infinite-canvas"), version: z.literal(2), exportedAt: z.string(),
-    assets: z.array(assetSchema),
-    folders: z.array(assetFolderSchema).optional(),
-    files: z.array(z.object({
-        collection: z.enum(["images", "media"]), storageKey: z.string().min(1), path: z.string(), mimeType: z.string(), bytes: z.number().int().nonnegative(),
-    }).strict()),
-}).strict();
 
 function collectAssetResources(assets: Asset[]) {
     const refs = new Map<string, { collection: "images" | "media"; key: string; mimeType: string }>();
@@ -62,13 +53,11 @@ function decodeAssetPackage(bytes: Uint8Array) {
         return true;
     } });
     if (!zip["assets.json"]) throw new StorageError("STORAGE_INVALID");
-    const data: z.infer<typeof manifestSchema> = JSON.parse(strFromU8(zip["assets.json"]));
-    if (!manifestSchema.safeParse(data).success || paths.size !== data.files.length + 1) throw new StorageError("STORAGE_INVALID");
+    const data: AssetPackage = JSON.parse(strFromU8(zip["assets.json"]));
+    if (!assetPackageSchema.safeParse(data).success || paths.size !== data.files.length + 1) throw new StorageError("STORAGE_INVALID");
     const required = collectAssetResources(data.assets);
     const folders = data.folders ?? [];
-    const folderIds = new Set(folders.map((folder) => folder.id));
-    if (folderIds.size !== folders.length || folders.some((folder) => folder.id === defaultAssetFolderId ||
-        folder.parentId !== null && folder.parentId !== defaultAssetFolderId && !folderIds.has(folder.parentId))) throw new StorageError("STORAGE_INVALID");
+    if (!validAssetFolders(folders)) throw new StorageError("STORAGE_INVALID");
     const files = data.files.map(({ collection, storageKey, path, bytes, mimeType }, index) => {
         const id = archiveResourceId({ collection, key: storageKey });
         if (!required.delete(id) || path !== `files/${index}` || zip[path]?.length !== bytes) throw new StorageError("STORAGE_INVALID");

@@ -1,5 +1,5 @@
 import { assetKindLabels } from "@workbench/constant/labels";
-import { Check, Copy, Download, Folder, FolderPlus, ListChecks, LoaderCircle, MoreHorizontal, MoveRight, PencilLine, Search, Trash2, Upload, X } from "lucide-react";
+import { Check, CloudUpload, Copy, Download, Folder, FolderPlus, ListChecks, LoaderCircle, MoreHorizontal, MoveRight, PencilLine, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import { saveAs } from "file-saver";
@@ -8,7 +8,7 @@ import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
-import { AssetServerSync, type AssetSyncAccount } from "./asset-server-sync";
+import { AssetServerSync, type AssetSyncAccount, type AssetSyncRequest } from "./asset-server-sync";
 import { AssetEditor } from "./asset-editor";
 import { AssetDialog } from "./asset-dialog";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -34,12 +34,13 @@ type AssetMenuTarget =
     | { kind: "blank" }
     | { kind: "folder"; folder: AssetFolder }
     | { kind: "asset"; asset: Asset };
-type AssetContextMenu = { x: number; y: number } & AssetMenuTarget;
-type ContextMenuItem = { label: string; run: () => void; danger?: boolean } | { separator: true };
+type AssetContextMenu = { x: number; y: number; trigger: HTMLElement | null } & AssetMenuTarget;
+type ContextMenuItem = { label: string; run: (trigger?: HTMLElement | null) => void; danger?: boolean } | { separator: true };
 
 export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAccount }) {
     const deleteDescription = useId();
     const copyText = useCopyText();
+    const selectionButton = useRef<HTMLButtonElement>(null);
     const uploadInputRef = useRef<HTMLInputElement>(null);
     const assets = useAssetStore((state) => state.assets);
     const folders = useAssetStore((state) => state.folders);
@@ -68,6 +69,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
     const [deletion, setDeletion] = useState<{ asset: Asset; accepted: boolean } | null>(null);
     const [batchDeletion, setBatchDeletion] = useState(false);
     const [savingDeletion, setSavingDeletion] = useState(false);
+    const [syncRequest, setSyncRequest] = useState<AssetSyncRequest | null>(null);
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [uploading, setUploading] = useState(false);
@@ -128,6 +130,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
         if (target.kind === "folder" && target.folder.id === defaultAssetFolderId) return;
         setContextMenu({
             ...target,
+            trigger: target.kind === "asset" ? event.currentTarget.querySelector<HTMLButtonElement>("button.asset-card-more, button.asset-card-cover") : null,
             x: Math.max(8, Math.min(event.clientX, window.innerWidth - 200)),
             y: Math.max(8, Math.min(event.clientY, window.innerHeight - 280)),
         });
@@ -141,8 +144,6 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
     const selectFolder = (id: string) => {
         setCurrentFolder(id);
         setVisibleCount(assetPageSize);
-        setSelecting(false);
-        setSelected(new Set());
     };
 
     const toggleSelected = (id: string) => setSelected((previous) => {
@@ -338,6 +339,7 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
         { label: "查看", run: () => setPreviewAsset(asset) },
         { label: "编辑", run: () => openForm(asset) },
         { label: "移动到…", run: () => setMoving({ kind: "asset", asset }) },
+        ...(syncAccount ? [{ label: "同步到服务端", run: (trigger?: HTMLElement | null) => setSyncRequest({ ids: new Set([asset.id]), trigger: trigger ?? null }) }] : []),
         asset.kind === "text"
             ? { label: "复制文本", run: () => void copyAssetText(asset) }
             : { label: "下载", run: () => void downloadAsset(asset) },
@@ -391,8 +393,10 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
                         </Select>
 
                         <div className="asset-toolbar-actions">
-                            {syncAccount && <AssetServerSync account={syncAccount} />}
-                            <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
+                            {syncAccount && !selecting && <AssetButton type="button" variant="outline" className="asset-toolbar-button" onClick={(event) => setSyncRequest({ ids: null, trigger: event.currentTarget })}>
+                                <CloudUpload aria-hidden className="size-4" />同步到服务端
+                            </AssetButton>}
+                            <AssetButton ref={selectionButton} type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
                                 <ListChecks aria-hidden className="size-4" />批量选择
                             </AssetButton>
                             <AssetButton type="button" variant="outline" className="asset-toolbar-button" onClick={() => setFolderDialog({ mode: "create", parentId: currentFolder === allAssetsFolderId ? null : currentFolder })}>
@@ -414,6 +418,9 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
 
                     {selecting ? <div className="asset-batch-bar">
                         <span className="text-sm">已选 {selected.size} 项</span>
+                        {syncAccount && <AssetButton type="button" variant="outline" size="sm" disabled={!selectedAssets.length} onClick={(event) => setSyncRequest({ ids: new Set(selected), trigger: event.currentTarget })}>
+                            <CloudUpload className="size-3.5" />上传所选素材
+                        </AssetButton>}
                         <AssetButton type="button" variant="outline" size="sm" disabled={!selected.size} onClick={() => setMoving({ kind: "assets", assets: selectedAssets })}><MoveRight className="size-3.5" />移动到…</AssetButton>
                         <AssetButton type="button" variant="outline" size="sm" className="asset-delete" disabled={!selected.size} onClick={() => setBatchDeletion(true)}><Trash2 className="size-3.5" />删除</AssetButton>
                         <AssetButton type="button" variant="outline" size="sm" disabled={!filteredAssets.length} onClick={toggleSelectAll}>{allFilteredSelected ? "取消全选" : "全选"}</AssetButton>
@@ -450,6 +457,11 @@ export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAcc
             </main>
 
             {contextMenu && <AssetContextMenuView menu={contextMenu} items={contextMenuItems(contextMenu)} onClose={() => setContextMenu(null)} />}
+
+            {syncAccount && <AssetServerSync account={syncAccount} request={syncRequest} onClose={() => setSyncRequest(null)} onSelectAssets={() => {
+                setSelecting(true);
+                requestAnimationFrame(() => selectionButton.current?.focus());
+            }} />}
 
             {editor && <AssetEditor asset={editor.asset} trigger={editor.trigger} onClosed={() => setEditor((current) => current === editor ? null : current)} />}
 
@@ -516,16 +528,17 @@ function AssetCard({ asset, selecting, selected, onSelect, onOpen, menuItems, on
     const activate = selecting ? onSelect : onOpen;
     const badge = selecting ? <button type="button" className={`asset-select-badge${selected ? " is-selected" : ""}`} aria-label={selected ? "取消选择" : "选择资产"} aria-pressed={selected}
         onClick={(event) => { event.stopPropagation(); onSelect(); }}>{selected && <Check aria-hidden className="size-3.5" />}</button> : null;
+    const menuTrigger = useRef<HTMLButtonElement>(null);
     const menu = selecting ? null : <div className="asset-card-more-wrap">
         <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-                <button type="button" className="asset-card-more" aria-label={`${asset.title} 操作`}><MoreHorizontal aria-hidden className="size-4" /></button>
+                <button ref={menuTrigger} type="button" className="asset-card-more" aria-label={`${asset.title} 操作`}><MoreHorizontal aria-hidden className="size-4" /></button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
                 <DropdownMenu.Content align="end" sideOffset={4} className="asset-folder-menu">
                     {menuItems.map((item, index) => "separator" in item
                         ? <DropdownMenu.Separator key={`separator-${index}`} className="asset-folder-menu-separator" />
-                        : <DropdownMenu.Item key={item.label} className={`asset-folder-menu-item${item.danger ? " asset-folder-menu-danger" : ""}`} onSelect={() => item.run()}>{item.label}</DropdownMenu.Item>)}
+                        : <DropdownMenu.Item key={item.label} className={`asset-folder-menu-item${item.danger ? " asset-folder-menu-danger" : ""}`} onSelect={() => item.run(menuTrigger.current)}>{item.label}</DropdownMenu.Item>)}
                 </DropdownMenu.Content>
             </DropdownMenu.Portal>
         </DropdownMenu.Root>
@@ -662,6 +675,6 @@ function AssetContextMenuView({ menu, items, onClose }: { menu: AssetContextMenu
     return <div ref={menuRef} role="menu" className="asset-context-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(event) => event.stopPropagation()}>
         {items.map((item, index) => "separator" in item
             ? <div key={`separator-${index}`} role="separator" className="asset-context-menu-separator" />
-            : <button key={item.label} type="button" role="menuitem" className={item.danger ? "asset-context-menu-danger" : undefined} onClick={() => { onClose(); item.run(); }}>{item.label}</button>)}
+            : <button key={item.label} type="button" role="menuitem" className={item.danger ? "asset-context-menu-danger" : undefined} onClick={() => { onClose(); item.run(menu.trigger); }}>{item.label}</button>)}
     </div>;
 }

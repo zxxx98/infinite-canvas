@@ -34,6 +34,19 @@ export function folderPath(folders: readonly StoredAssetFolder[], id: string) {
     return path;
 }
 
+export function foldersForAssets(folders: StoredAssetFolder[], assets: readonly { folderId?: string }[]) {
+    const byId = new Map(folders.map((folder) => [folder.id, folder]));
+    const included = new Set<string>();
+    for (const asset of assets) {
+        let folder = asset.folderId ? byId.get(asset.folderId) : undefined;
+        while (folder && !included.has(folder.id)) {
+            included.add(folder.id);
+            folder = folder.parentId ? byId.get(folder.parentId) : undefined;
+        }
+    }
+    return folders.filter((folder) => included.has(folder.id));
+}
+
 export function folderDescendantIds(folders: readonly StoredAssetFolder[], id: string) {
     const descendants = new Set<string>();
     const queue = [id];

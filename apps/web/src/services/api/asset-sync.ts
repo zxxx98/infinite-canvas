@@ -4,9 +4,9 @@ export function currentAssetSyncAccount() {
     if (!webUser) return undefined;
     const url = `/api/users/${encodeURIComponent(webUser.id)}/assets/package`;
 
-    async function request(signal: AbortSignal, archive?: Blob) {
+    async function request(signal: AbortSignal, archive?: Blob, selection = false) {
         const response = await fetch(url, {
-            method: archive ? "PUT" : "GET",
+            method: archive ? (selection ? "PATCH" : "PUT") : "GET",
             body: archive,
             signal,
             redirect: "error",
@@ -23,8 +23,8 @@ export function currentAssetSyncAccount() {
 
     return {
         username: webUser.username,
-        async upload(archive: Blob, signal: AbortSignal) {
-            const response = await request(signal, archive);
+        async upload(archive: Blob, signal: AbortSignal, selection: boolean) {
+            const response = await request(signal, archive, selection);
             const receipt = await response.json().catch(() => null);
             if (receipt?.ok !== true) throw new Error("未收到服务端的保存回执");
         },

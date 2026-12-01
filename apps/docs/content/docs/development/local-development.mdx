@@ -14,7 +14,7 @@ pnpm dev --data-dir ~/Canvas --open
 
 `pnpm dev` 默认开发 CLI 本地工作台。直接运行源码，无需先构建：修改 `apps/cli/ui/src` 或 `packages/workbench/src` 后页面热更新，修改服务源码由 tsx watch 自动重启。页面、热更新与业务请求共用 `127.0.0.1:17371`，打开终端显示的地址即可。不要同时让两个进程写同一个工作区。
 
-账号模式开发时，先在仓库根目录执行 `ADMIN_PASSWORD=你的初始管理员密码 node apps/web/server/index.mjs`，再在另一个终端执行 `VITE_WEB_ACCOUNTS=1 pnpm dev:web`。Vite 会把同源 `/api` 请求转发至本机 3001 端口。
+账号模式开发时，先在仓库根目录执行 `ADMIN_PASSWORD=你的初始管理员密码 node --import tsx apps/web/server/index.mjs`，再在另一个终端执行 `VITE_WEB_ACCOUNTS=1 pnpm dev:web`。Vite 会把同源 `/api` 请求转发至本机 3001 端口。
 
 ## 桌面版开发
 

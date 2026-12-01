@@ -12,6 +12,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@zip.js/zip.js": "^2.25.1",
     "react": "19.2.5",
     "react-dom": "19.2.5",
     "react-router-dom": "^7.12.0",
@@ -22,6 +23,7 @@
     "@infinite-canvas/workbench": "workspace:*"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "@types/react": "19.1.12",
     "@types/react-dom": "19.1.9",
     "@types/node": "^20",
