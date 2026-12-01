@@ -13,6 +13,7 @@ import NotFound from "@infinite-canvas/workbench/pages/not-found";
 import PromptsPage from "@infinite-canvas/workbench/pages/prompts";
 
 import { webAccountsEnabled } from "@/constant/runtime-config";
+import { currentAssetSyncAccount } from "@/services/api/asset-sync";
 import { webUser } from "@/services/api/auth";
 import LoginPage from "@/pages/login";
 import AdminUsersPage from "@/pages/admin/users";
@@ -39,7 +40,7 @@ export const router = createBrowserRouter([
             { path: "/", element: <HomePage /> },
             { path: "/create/history", element: <CreateHistoryPage /> },
             { path: "/create", element: <CreatePage /> },
-            { path: "/assets", element: <AssetsPage /> },
+            { path: "/assets", element: <AssetsPage syncAccount={currentAssetSyncAccount()} /> },
             { path: "/prompts", element: <PromptsPage /> },
             { path: "/canvas", element: <CanvasPage /> },
             { path: "/canvas/:id", element: <CanvasProjectPage /> },

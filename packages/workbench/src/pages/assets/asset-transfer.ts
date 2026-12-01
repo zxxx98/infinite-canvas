@@ -32,7 +32,7 @@ function collectAssetResources(assets: Asset[]) {
     return refs;
 }
 
-export async function exportAssets(assets: Asset[], filename: string, signal?: AbortSignal, folders: AssetFolder[] = []) {
+export async function createAssetPackage(assets: Asset[], folders: AssetFolder[], signal?: AbortSignal) {
     signal?.throwIfAborted();
     const snapshot = structuredClone(assets.map(serializeAsset));
     const reads = await Promise.allSettled(Array.from(collectAssetResources(snapshot).values(), async (ref, index) => {
@@ -47,7 +47,11 @@ export async function exportAssets(assets: Asset[], filename: string, signal?: A
     const data = { app: "infinite-canvas", version: 2, exportedAt: new Date().toISOString(), assets: snapshot, folders: structuredClone(folders), files: files.map(({ file }) => file) };
     const zip = await createZip([{ name: "assets.json", data: JSON.stringify(data, null, 2) }, ...files.map(({ file, blob }) => ({ name: file.path, data: blob }))]);
     signal?.throwIfAborted();
-    saveAs(zip, filename);
+    return zip;
+}
+
+export async function exportAssets(assets: Asset[], filename: string, signal?: AbortSignal, folders: AssetFolder[] = []) {
+    saveAs(await createAssetPackage(assets, folders, signal), filename);
 }
 
 function decodeAssetPackage(bytes: Uint8Array) {

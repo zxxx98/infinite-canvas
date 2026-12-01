@@ -8,6 +8,7 @@ import { Button as AssetButton } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { ListEmpty } from "@workbench/components/ui/list-empty";
+import { AssetServerSync, type AssetSyncAccount } from "./asset-server-sync";
 import { AssetEditor } from "./asset-editor";
 import { AssetDialog } from "./asset-dialog";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -36,7 +37,7 @@ type AssetMenuTarget =
 type AssetContextMenu = { x: number; y: number } & AssetMenuTarget;
 type ContextMenuItem = { label: string; run: () => void; danger?: boolean } | { separator: true };
 
-export default function AssetsPage() {
+export default function AssetsPage({ syncAccount }: { syncAccount?: AssetSyncAccount }) {
     const deleteDescription = useId();
     const copyText = useCopyText();
     const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -390,6 +391,7 @@ export default function AssetsPage() {
                         </Select>
 
                         <div className="asset-toolbar-actions">
+                            {syncAccount && <AssetServerSync account={syncAccount} />}
                             <AssetButton type="button" variant="outline" className="asset-toolbar-button" aria-pressed={selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)}>
                                 <ListChecks aria-hidden className="size-4" />批量选择
                             </AssetButton>

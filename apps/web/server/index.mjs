@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { accountAssetPackages } from "./asset-sync.mjs";
 import { proxyChannel } from "./channel-proxy.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -12,6 +13,8 @@ const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || "0.0.0.0";
 const DB_PATH = process.env.DB_PATH || resolve(__dirname, "data/app.db");
 const STATIC_DIR = process.env.STATIC_DIR || resolve(__dirname, "../dist");
+
+const assetPackages = accountAssetPackages(DB_PATH + ".assets");
 
 mkdirSync(dirname(DB_PATH), { recursive: true });
 const db = new DatabaseSync(DB_PATH);
@@ -207,6 +210,14 @@ async function handleApi(req, res, url) {
     const { pathname } = url;
     const method = req.method || "GET";
 
+    const assetPackage = pathname.match(/^\/api\/users\/([^/]+)\/assets\/package$/);
+    if (assetPackage) {
+        const user = requireUser(req, res);
+        if (!user) return;
+        if (assetPackage[1] !== user.id) return sendJson(res, 403, { message: "登录账号已变更，请刷新页面" });
+        return assetPackages.transfer(req, res, user, requireUser, sendJson);
+    }
+
     if (pathname.startsWith("/api/proxy/")) {
         if (!requireUser(req, res)) return;
         return proxyChannel(req, res, url, readChannels(), sendJson);
@@ -341,6 +352,7 @@ async function handleApi(req, res, url) {
                 const otherAdmins = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND id != ?").get(target.id)?.count || 0;
                 if (otherAdmins === 0) return sendJson(res, 400, { message: "系统至少需要保留一个管理员账号" });
             }
+            assetPackages.remove(target);
             db.prepare("DELETE FROM users WHERE id = ?").run(target.id);
             return sendJson(res, 200, { ok: true });
         }
