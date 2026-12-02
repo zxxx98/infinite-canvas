@@ -9,6 +9,7 @@ const IMAGE_KEYWORDS = ["seedream", "gpt-image", "image", "dall-e", "dalle", "im
  */
 export function guessCapability(name: string): ModelCapability {
     const value = name.toLowerCase();
+    if (/^(?:fish-audio\/)?s2\.1-pro-free$/.test(value)) return "audio";
     if (VIDEO_KEYWORDS.some((keyword) => value.includes(keyword))) return "video";
     if (AUDIO_KEYWORDS.some((keyword) => value.includes(keyword))) return "audio";
     if (IMAGE_KEYWORDS.some((keyword) => value.includes(keyword))) return "image";
@@ -26,6 +27,7 @@ export function defaultCallScriptId(name: string, capability: ModelCapability) {
     if (capability === "audio") {
         const value = name.toLowerCase();
         if (value === "mimo-v2.5-tts") return "mimo-v2.5-tts";
+        if (/^(?:fish-audio\/)?s2\.1-pro-free$/.test(value)) return "fish-audio-s2.1-pro-free";
         return "openai-chat-audio";
     }
     return `openai-${capability}`;

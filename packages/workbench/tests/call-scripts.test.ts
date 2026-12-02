@@ -406,6 +406,28 @@ const fixtures: Fixture[] = [
         }],
     },
     {
+        id: "fish-audio-s2.1-pro-free",
+        cases: ["", "9a9cf47702da476aa4629e2506d4a857"].map((voice) => ({
+            name: voice ? "Fish Audio 音色 ID" : "Fish Audio 免费模型和默认声音",
+            input: { model: "s2.1-pro-free", options: { voice: voice || "alloy", format: voice ? "wav" : "mp3" } },
+            steps: [{
+                method: "post",
+                url: root + "/v1/audio/speech",
+                headers: bearer,
+                data: {
+                    model: "fish-audio/s2.1-pro-free",
+                    input: "测试提示词",
+                    voice,
+                    response_format: voice ? "wav" : "mp3",
+                    speed: 1.25,
+                },
+                responseType: "blob",
+                response: audioBlob,
+            }],
+            result: audioBlob,
+        })),
+    },
+    {
         id: "mimo-v2.5-tts",
         cases: [{
             name: "MiMo 预置音色、声音指令和 WAV",
