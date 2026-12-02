@@ -22,6 +22,7 @@
 - [调用脚本开发](/docs/development/call-scripts)
 - [脚本包与分享](/docs/development/call-script-packages)
 - [内置调用方式](/docs/development/builtin-call-scripts)
+- [上游合并与模型接入维护](/docs/development/upstream-merge)
 - [插件开发](/docs/development/plugin-development)
 - [画布数据结构](/docs/development/canvas-data-structure)
 

@@ -1,0 +1,50 @@
+---
+title: 上游合并与模型接入维护
+description: 合并上游后保留渠道、调用脚本、音色设置和实例配置
+---
+
+# 上游合并与模型接入维护
+
+从 fork 的最新 `origin/main` 建合并分支，合并上游分支。上游远端通常命名为 `upstream`。如果上游已经实现同一能力，按下面的接口和验收场景核对后可以采用上游实现。已有渠道和待查任务使用的脚本 ID 要保持可解析。
+
+## 源码改动索引
+
+| 提交 | 合并时核对 |
+| --- | --- |
+| `60183c8` | 空渠道可直接添加首个模型，添加前仍能看到赞助商和拉取入口。涉及 `packages/workbench/src/components/layout/channel-editor-panel.tsx` 和 `config-channels.tsx`。 |
+| `ecb62bd` | 网页视频任务提交失败时，画布节点显示具体错误。任务编号未知时保留先核对远端任务的提示。涉及 `canvas-generation-helpers.ts` 和 `use-node-generation.ts`。 |
+| `86dbe23` | 内置音频节点的生成跟随画布会话。关闭面板或切换节点后继续，手动停止或离开画布时取消。涉及 `canvas-node-prompt-panel.tsx`、`host-actions.ts` 和 `use-node-generation.ts`。 |
+| `99c4854` | 渠道模型目录保留 `capability_options.voices`，音频设置优先使用脚本声明的预置音色，其次使用模型目录，最后使用生成偏好。请求、设置面板和创作记录共用 `audio-model-settings.ts`，保留音色 ID 的大小写。 |
+| `8adc71d` | 内置脚本 `mimo-v2.5-tts`。将朗读正文作为 `assistant` 消息、声音指令和语速作为 `user` 消息，使用预置音色并保存 WAV。 |
+| `6dd7a3c` | 内置脚本 `fish-audio-s2.1-pro-free`。渠道名可填 `s2.1-pro-free`，发给服务的模型名固定为 `fish-audio/s2.1-pro-free`。保留 Voice ID、输出格式、语速和正文中的标签。 |
+
+音色目录接口的改动跨浏览器与本地服务。`packages/model-runtime/src/channels.ts` 返回 `{ name, audioVoices? }[]`，`ChannelAdapter` 和本地 `/api/channels/models` 使用相同结构。渠道拉取界面仍按 `name` 添加模型。复用上游运行时或单独更新前端时，一起核对本地 HTTP adapter 的响应结构。
+
+`CallScript.audioOptions` 保存脚本的音色和格式列表，并随脚本 ZIP 导入导出。`builtin.ts` 需注册 `mimo.ts` 和 `fish-audio.ts`，`model-utils.ts` 负责首次添加时预选脚本。脚本使用所选渠道的地址和分组密钥。参考 [内置调用方式](/docs/development/builtin-call-scripts)和[脚本包与分享](/docs/development/call-script-packages)。
+
+## 从源码更新自建实例
+
+1. 更新前分别备份 Web 账户版的数据卷、完整配置和仅在实例中使用的脚本源码。完整配置和数据卷可能含 API Key、对象存储凭据和账号数据，应保存在部署机的私有备份中。分享调用脚本时可单独导出 ZIP。
+2. 用完成合并的同一份源码构建客户端和服务端。若现有部署将私有脚本注册为内置脚本，在专用构建检出中从备份恢复定义并注册到 `builtin.ts`，保留脚本 ID 和源码。部署机现有的 `legacy-call-scripts` 和 `h3-call-scripts` 目录保存了这类脚本。此前为了更新存量镜像使用的编译产物替换脚本依赖旧文件名，新版本从源码构建时应以脚本源码与注册表为依据。
+3. 更新镜像时挂载原有数据卷，并保留渠道、Key 分组和模型的标识。已注册的调用脚本随镜像生效。用界面重新导入 ZIP 会生成新的脚本 ID，需要为引用它的模型重新选择调用方式。
+4. 用实际访问域名打开独立浏览器页面，检查「设置 → 渠道」里的模型绑定和音频选项。确认公网反代或 CDN 返回新版本的 HTML 及其对应资源。如果仍出现旧脚本，核对缓存中的 HTML 入口和资源名。
+
+### 实例中的私有调用脚本
+
+| 模型 | 脚本 ID | 服务地址与要点 |
+| --- | --- | --- |
+| `gemini-3.8-flash-tts` | `aistudio2api-gemini-tts` | 使用部署环境可达的 aistudio2api 地址。Web 账户版走服务端代理。接口为 `POST /v1/audio/speech`，音色从模型目录读取，有效音色名直接透传。 |
+| `minimax_h3_zm_u24` | `autodl-h3-zm-u24` | `https://autodl.art`。多图多音频工作流至少需要一张参考图。本地素材通过当前浏览器的对象存储配置上传，AutoDL 从公网 URL 读取。 |
+| `minimax_h3_lightx2v_no_pic` | `autodl-h3-video` | `https://autodl.art`。文生视频工作流脚本，保留用于仍引用它的部署。 |
+| `MiniMax-H3` | `compshare-h3-video` | `https://cp.compshare.cn`。使用优云智算视频工作台签发的专用密钥。 |
+
+现有部署若还使用皮皮智绘或 YeeMagine 的私有脚本，核对 `legacy-adapted-0` 和 `legacy-adapted-1` 仍与各自模型的绑定一致。
+
+MiMo 和 Fish Audio 已注册在仓库的内置脚本中。恢复渠道时分别使用 `https://api.xiaomimimo.com/v1` 和 `https://api.fish.audio/compat/v1`。已有渠道直接保留脚本绑定。使用占位密钥的渠道须在实例设置中换成该服务的实际 API Key。
+
+## 合并后验证
+
+- 协议样例位于 `packages/workbench/tests/call-scripts.test.ts`，覆盖 MiMo 的消息角色、音色和 WAV，以及 Fish Audio 的免费模型标识、默认音色和自定义 ID。单独运行协议样例可用 `pnpm --dir packages/workbench exec node --import tsx --test tests/call-scripts.test.ts`。
+- 用 aistudio2api 验证音频节点打开设置后能搜索目录音色，选择 `Zephyr` 后请求发送同名音色。再检查生成中切换节点、主动停止和离开画布。
+- 用 MiMo 验证预置音色及 WAV，用 Fish Audio 验证默认音色、手动添加 Voice ID 和 `[happy]` 等正文标签。真实合成需要各渠道有效密钥。
+- 用空渠道直接添加首个模型，并用一笔可控失败的视频提交确认错误原因能在节点里看到。[待测试](/docs/progress/pending-test)
