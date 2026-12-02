@@ -918,6 +918,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
         } }));
         disposers.push(bindHostActions(session, {
             ...createImageEditCommands({ session, getConfig: () => handlers.current.effectiveConfig, startGenerationRequest, finishGenerationRequest, task, applyImageResult, setRunningNodeId }),
+            nodeGenerateAudio: ({ nodeId, prompt }, context) => handlers.current.handleGenerateNode(getNode(nodeId, context).id, "audio", prompt, context),
             nodeCreateImageFromText: ({ nodeId }, context) => handlers.current.generateImageFromTextNode(getNode(nodeId, context), context),
             nodeSaveAsset: ({ nodeId }, context) => handlers.current.saveNodeAsset(getNode(nodeId, context), context),
             nodeSelectReferences: ({ nodeId }, context) => {

@@ -79,9 +79,12 @@ export function CanvasNodePromptPanel({ ctx, mode, onImageSettingsOpenChange }: 
     };
 
     const submit = () => {
-        const text = prompt;
-        if ((!text && !canUseReferences) || isRunning) return;
-        void ctx.commands.execute(nodeGenerate, { nodeId: node.id, mode, prompt: text }, { scope: ctx.scope }).catch((error) => {
+        if ((!prompt && !canUseReferences) || isRunning || ctx.scope.signal.aborted) return;
+        const input = { nodeId: node.id, prompt };
+        const generation = mode === "audio" && ctx.plugin.id === "builtin"
+            ? hostActions.nodeGenerateAudio(input)
+            : ctx.commands.execute(nodeGenerate, { ...input, mode }, { scope: ctx.scope });
+        void generation.catch((error) => {
             if (!isNodeGenerationStopped(error)) report(error);
         });
     };

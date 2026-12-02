@@ -8,6 +8,7 @@ import type { CanvasSession } from "./canvas-session";
 type Nodes = { nodeId: string };
 type Media = { nodeId?: string; position?: Position };
 export type HostActionMap = {
+    nodeGenerateAudio: [Nodes & { prompt: string }, void];
     nodeSaveAsset: [Nodes, void];
     nodeSelectReferences: [Nodes, void];
     nodeTogglePanel: [Nodes, void];
