@@ -48,6 +48,10 @@ Chat Completions 音频需使用支持音频输出的模型。脚本请求 `moda
 
 脚本继续使用所选渠道的地址与分组的密钥，支持本地代理及取消操作。Anthropic 渠道可填写 `https://api.anthropic.com` 或其兼容服务地址；模型列表拉取只有 OpenAI / Gemini 两种格式，Anthropic 模型可手动添加。
 
+## 使用 MiMo-V2.5-TTS
+
+渠道地址填写 `https://api.xiaomimimo.com/v1`，分组密钥填写 MiMo API Key，添加 `mimo-v2.5-tts` 后使用「MiMo-V2.5-TTS 语音合成」。音频设置提供官方预置音色及 WAV。正文作为 `assistant` 消息发送，声音指令与语速要求作为 `user` 消息发送。可在正文中使用官方文档列出的情绪和音频标签。[MiMo 语音合成文档](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/speech-synthesis-v2.5)
+
 ## 使用 Grok
 
 渠道地址填写 `https://api.x.ai`（也可带 `/v1`），密钥填写 xAI API Key，模型列表格式选择 OpenAI。新增 Grok 图片或视频模型后，会预选对应 Grok 调用方式；已有模型的手工选择保持原样，可在「调用方式」中更换。

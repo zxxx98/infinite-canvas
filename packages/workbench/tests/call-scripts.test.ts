@@ -406,6 +406,41 @@ const fixtures: Fixture[] = [
         }],
     },
     {
+        id: "mimo-v2.5-tts",
+        cases: [{
+            name: "MiMo 预置音色、声音指令和 WAV",
+            input: { model: "mimo-v2.5-tts", options: { voice: "冰糖" } },
+            steps: [{
+                method: "post", url: root + "/v1/chat/completions", headers: bearer,
+                data: {
+                    model: "mimo-v2.5-tts",
+                    messages: [
+                        { role: "user", content: "轻声朗读\n请以正常语速的 1.25 倍朗读。" },
+                        { role: "assistant", content: "测试提示词" },
+                    ],
+                    audio: { format: "wav", voice: "冰糖" },
+                    stream: false,
+                },
+                response: { choices: [{ message: { audio: { data: "AA==" } } }] },
+            }],
+            result: audioData,
+        }, {
+            name: "MiMo 默认声音和无声音指令的朗读",
+            input: { model: "mimo-v2.5-tts", options: { instructions: "", speed: "1" } },
+            steps: [{
+                method: "post", url: root + "/v1/chat/completions", headers: bearer,
+                data: {
+                    model: "mimo-v2.5-tts",
+                    messages: [{ role: "assistant", content: "测试提示词" }],
+                    audio: { format: "wav", voice: "mimo_default" },
+                    stream: false,
+                },
+                response: { choices: [{ message: { audio: { data: "AA==" } } }] },
+            }],
+            result: audioData,
+        }],
+    },
+    {
         id: "openai-chat-audio",
         cases: [{
             name: "聊天音频、PCM 格式映射与 Base64 结果",
