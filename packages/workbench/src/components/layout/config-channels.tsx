@@ -127,7 +127,7 @@ export function ConfigChannels({ signal }: { signal: AbortSignal }) {
                         </div>
                     </div> : null}
                     <div className="min-h-0 min-w-0 flex-1">
-                        {selectedChannel ? <ChannelEditorPanel key={`${selectedChannel.id}:${groupId ?? ""}`} channel={selectedChannel} groupId={groupId} onChange={updateChannel} newChannel={newChannel}
+                        {selectedChannel ? <ChannelEditorPanel key={`${selectedChannel.id}:${newChannel ? "" : groupId ?? ""}`} channel={selectedChannel} groupId={groupId} onChange={updateChannel} newChannel={newChannel}
                             sponsors={newChannel ? <ChannelSponsorPicker onPick={applySponsor} /> : undefined} /> : <div className="flex h-full flex-col">
                             <h2 className="m-0 flex h-14 shrink-0 items-center border-b border-(--channel-line) px-4 text-sm font-semibold">模型</h2>
                             <div className="flex flex-1 items-center justify-center px-6 text-sm text-muted-foreground">选择渠道和分组，管理模型及调用方式。</div>
@@ -143,7 +143,7 @@ function ChannelSponsorPicker({ onPick }: { onPick: (sponsor: ChannelSponsor) =>
     return <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-w-0 shrink-0 items-center justify-between gap-4">
             <h2 className="m-0 shrink-0 text-sm font-semibold">赞助商渠道</h2>
-            <p className="m-0 min-w-0 truncate text-right text-xs text-(--channel-secondary)">选择后自动填写渠道名称和服务地址；也可在上方手动填写地址，填写 API Key 后拉取模型列表。</p>
+            <p className="m-0 min-w-0 truncate text-right text-xs text-(--channel-secondary)">选择后自动填写渠道名称和服务地址。</p>
         </div>
         <div className="thin-scrollbar mt-4 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2">
             {channelSponsors.map((sponsor) => {
