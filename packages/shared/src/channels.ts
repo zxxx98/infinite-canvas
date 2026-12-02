@@ -6,6 +6,11 @@ import type { AgentModelSettings } from "./model-execution.js";
 
 export type ModelListFormat = "openai" | "gemini";
 
+export type ChannelModelDirectoryEntry = {
+    name: string;
+    audioVoices?: string[];
+};
+
 export type ChannelModel = {
     name: string;
     capability: ModelCapability;

@@ -13,6 +13,7 @@ import { ImageThumbnail } from "@workbench/components/image-thumbnail";
 import { ModelPicker } from "@workbench/components/model-picker";
 import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
 import { audioFormatLabel, audioSpeedLabel, audioVoiceLabel } from "@workbench/lib/audio-generation";
+import { audioModelSettings } from "@workbench/lib/audio-model-settings";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { AiConfig } from "@workbench/stores/use-config-store";
@@ -48,11 +49,12 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
     const typeIndicatorId = useId();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const disabled = !prompt || running;
+    const audio = type === "audio" ? audioModelSettings(config, config.audioModel || config.model) : undefined;
     const summary = type === "agent" ? "" : type === "image"
         ? `${imageSizeLabel(config.size).replace(/^(\d+)k/i, "$1K")} · ${Math.max(1, Math.min(10, Number(config.count) || 1))} 张`
         : type === "video"
             ? `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`
-            : `${audioVoiceLabel(config.audioVoice)} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
+            : `${audioVoiceLabel(audio!.voice)} · ${audioFormatLabel(audio!.format)} · ${audioSpeedLabel(config.audioSpeed)}`;
     const modelKey = type === "agent" ? "textModel" : type === "image" ? "imageModel" : type === "video" ? "videoModel" : "audioModel";
     return (
         <div className={inline ? "relative w-full" : "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent px-3 pb-3 pt-12 sm:px-6 sm:pb-5"}>
@@ -152,7 +154,7 @@ export function CreateComposer({ type, onTypeChange, prompt, onPromptChange, ref
                                 ? <ImageSettingsPanel config={config} onConfigChange={(key, value) => updateConfig(key, value)} theme={theme} showTitle={false} className="w-full space-y-4" />
                                 : type === "video"
                                     ? <VideoSettingsPanel config={config} onConfigChange={(key, value) => updateConfig(key, value)} theme={theme} showTitle={false} className="w-full space-y-4" />
-                                    : <AudioSettingsPanel config={config} onConfigChange={(key, value) => updateConfig(key, value)} theme={theme} showTitle={false} className="w-full space-y-4" />}
+                                    : <AudioSettingsPanel config={{ ...config, model: config.audioModel || config.model }} onConfigChange={(key, value) => updateConfig(key, value)} theme={theme} showTitle={false} className="w-full space-y-4" />}
                         </PopoverContent>
                     </Popover>}
                     <TooltipProvider>

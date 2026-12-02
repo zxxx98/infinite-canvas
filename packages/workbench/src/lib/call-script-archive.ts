@@ -11,6 +11,7 @@ type ScriptEntry = {
     invertInDark?: boolean;
     logo?: { path: string; mimeType: string };
     capability: ModelCapability;
+    audioOptions?: CallScript["audioOptions"];
     source: string;
 };
 
@@ -18,7 +19,7 @@ type ScriptEntry = {
 export async function createCallScriptArchive(scripts: CallScript[]) {
     const files: Array<{ name: string; data: BlobPart }> = [];
     const entries = await Promise.all(scripts.map(async (script, index): Promise<ScriptEntry> => {
-        const entry: ScriptEntry = { id: script.id, name: script.name, description: script.description, invertInDark: script.invertInDark, capability: script.capability, source: `scripts/${index}/main.js` };
+        const entry: ScriptEntry = { id: script.id, name: script.name, description: script.description, invertInDark: script.invertInDark, capability: script.capability, audioOptions: script.audioOptions, source: `scripts/${index}/main.js` };
         files.push({ name: entry.source, data: script.source });
         if (script.logo) {
             const response = await fetch(network.url(script.logo));
@@ -41,6 +42,12 @@ export async function readCallScriptArchive(file: Blob): Promise<CallScript[]> {
         return await Promise.all(manifest.scripts.map(async (entry: ScriptEntry) => {
             if (typeof entry.id !== "string" || !entry.id || typeof entry.name !== "string" || !entry.name || typeof entry.description !== "string" || !modelCapabilities.includes(entry.capability) || typeof entry.source !== "string" || !files.has(entry.source)) throw new Error("Invalid script");
             if (entry.invertInDark !== undefined && typeof entry.invertInDark !== "boolean") throw new Error("Invalid logo style");
+            if (entry.audioOptions !== undefined && (
+                !entry.audioOptions || typeof entry.audioOptions !== "object" || Array.isArray(entry.audioOptions) ||
+                [entry.audioOptions.voices, entry.audioOptions.formats].some((values) =>
+                    values !== undefined && (!Array.isArray(values) || !values.length || values.some((value) => typeof value !== "string" || !value.trim()))
+                )
+            )) throw new Error("Invalid audio options");
             const source = await files.get(entry.source)!.text();
             if (!source) throw new Error("Empty source");
             let logo: string | undefined;
@@ -49,7 +56,7 @@ export async function readCallScriptArchive(file: Blob): Promise<CallScript[]> {
                 const bytes = new Uint8Array(await files.get(entry.logo.path)!.arrayBuffer());
                 logo = `data:${entry.logo.mimeType};base64,${btoa(strFromU8(bytes, true))}`;
             }
-            return { id: entry.id, name: entry.name, description: entry.description, logo, invertInDark: entry.invertInDark, capability: entry.capability, source };
+            return { id: entry.id, name: entry.name, description: entry.description, logo, invertInDark: entry.invertInDark, capability: entry.capability, ...(entry.audioOptions ? { audioOptions: entry.audioOptions } : {}), source };
         }));
     } catch {
         throw new Error("脚本包无法读取，请使用完整的脚本 ZIP 包");

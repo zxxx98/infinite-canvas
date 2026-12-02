@@ -5,6 +5,7 @@ import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 
 import { AudioSettingsPanel } from "@workbench/components/audio-settings-panel";
 import { audioFormatLabel, audioSpeedLabel, audioVoiceLabel } from "@workbench/lib/audio-generation";
+import { audioModelSettings } from "@workbench/lib/audio-model-settings";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import type { AiConfig } from "@workbench/stores/use-config-store";
@@ -20,6 +21,7 @@ type CanvasAudioSettingsPopoverProps = {
 
 export function CanvasAudioSettingsPopover({ config, onConfigChange, buttonClassName, placement = "topLeft" }: CanvasAudioSettingsPopoverProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const { voice, format } = audioModelSettings(config);
     const buttonRef = useRef<HTMLSpanElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
@@ -54,7 +56,7 @@ export function CanvasAudioSettingsPopover({ config, onConfigChange, buttonClass
                 <Button type="button" size="sm" variant="ghost" aria-expanded={open} className={buttonClassName || "h-8 max-w-[170px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => setOpen((current) => !current)}>
                     <Settings2 className="size-3.5" />
                     <span className="truncate">
-                        {audioVoiceLabel(config.audioVoice)} · {audioFormatLabel(config.audioFormat)} · {audioSpeedLabel(config.audioSpeed)}
+                        {audioVoiceLabel(voice)} · {audioFormatLabel(format)} · {audioSpeedLabel(config.audioSpeed)}
                     </span>
                 </Button>
             </span>

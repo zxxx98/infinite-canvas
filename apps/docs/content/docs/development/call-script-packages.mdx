@@ -70,6 +70,7 @@ scripts/logo.svg
 | `description` | 卡片说明，建议写请求方法和路径，可多行 |
 | `logo` | 可选，包内图片路径与类型；单色 Logo 可加 `"invertInDark": true` 在深色主题下反色 |
 | `capability` | `image`、`video`、`text`、`audio` 之一 |
+| `audioOptions` | 可选的音频预置，如 `{ "voices": ["mimo_default", "冰糖"], "formats": ["wav"] }`。列表第一项用于默认选择。 |
 | `source` | 包内源码文件路径，文件内容为完整的 `async function main(params) { ... }` |
 
 一个包可以包含不同用途的多个脚本。

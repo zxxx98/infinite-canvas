@@ -37,6 +37,8 @@ export type CallScript = {
      * 脚本唯一适用的用途。
      */
     capability: ModelCapability;
+    /** 调用协议公开的预置音色和输出格式。 */
+    audioOptions?: { voices?: string[]; formats?: string[] };
     /**
      * 当前用途的完整可编辑源码。
      */

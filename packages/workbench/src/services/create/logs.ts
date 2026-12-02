@@ -1,7 +1,8 @@
 import type { StoredOutputAudio, StoredOutputImage, StoredOutputVideo, WorkbenchVideoTask } from "@infinite-canvas/shared/sync-records";
 import type { AiConfig } from "@workbench/stores/use-config-store";
 import type { ReferenceImage } from "@workbench/types/image";
-import { normalizeAudioFormatValue, normalizeAudioSpeedValue, normalizeAudioVoiceValue } from "@workbench/lib/audio-generation";
+import { normalizeAudioSpeedValue } from "@workbench/lib/audio-generation";
+import { audioModelSettings } from "@workbench/lib/audio-model-settings";
 
 export type CreateKind = "image" | "video" | "audio";
 export type CreateMode = CreateKind | "agent";
@@ -150,6 +151,7 @@ export function buildVideoLog(prompt: string, model: string, config: AiConfig, r
 }
 
 export function buildAudioLog(prompt: string, model: string, config: AiConfig, sessionId: string): AudioLog {
+    const { voice, format } = audioModelSettings(config, model);
     return {
         kind: "audio", id: crypto.randomUUID(), generationId: crypto.randomUUID(), sessionId,
         createdAt: Date.now(), title: prompt.slice(0, 18) || "未命名", prompt,
@@ -157,8 +159,8 @@ export function buildAudioLog(prompt: string, model: string, config: AiConfig, s
         model,
         config: {
             model: config.model, audioModel: model,
-            audioVoice: normalizeAudioVoiceValue(config.audioVoice),
-            audioFormat: normalizeAudioFormatValue(config.audioFormat),
+            audioVoice: voice,
+            audioFormat: format,
             audioSpeed: normalizeAudioSpeedValue(config.audioSpeed),
         },
         references: [], durationMs: 0, size: "", status: "pending",

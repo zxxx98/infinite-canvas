@@ -1,9 +1,9 @@
 import axios from "axios";
-import type { ModelListFormat } from "@infinite-canvas/shared/channels";
+import type { ChannelModelDirectoryEntry, ModelListFormat } from "@infinite-canvas/shared/channels";
 import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
 import { buildModelApiUrl } from "./script.js";
 
-export async function fetchChannelModels(baseUrl: string, apiKey: string, format: ModelListFormat, mapUrl: (url: string) => string, signal?: AbortSignal): Promise<string[]> {
+export async function fetchChannelModels(baseUrl: string, apiKey: string, format: ModelListFormat, mapUrl: (url: string) => string, signal?: AbortSignal): Promise<ChannelModelDirectoryEntry[]> {
     const base = baseUrl.replace(/\/+$/, "");
     const root = /\/v1(?:beta)?$/i.test(base) ? base : `${base}/v1beta`;
     const endpoint = format === "gemini" ? `${root}/models` : buildModelApiUrl(baseUrl, "/models");
@@ -14,8 +14,14 @@ export async function fetchChannelModels(baseUrl: string, apiKey: string, format
             signal,
         });
         if (response.data.error) throw new axios.AxiosError("Model list failed", undefined, response.config, response.request, response);
-        const names = format === "gemini" ? (response.data.models || []).map((item: { name?: string }) => item.name?.replace(/^models\//, "")) : (response.data.data || []).map((item: { id?: string }) => item.id);
-        return names.filter((name: string | undefined): name is string => Boolean(name)).sort((a: string, b: string) => a.localeCompare(b));
+        const items: { id?: string; name?: string; capability_options?: { voices?: unknown } }[] = (format === "gemini" ? response.data.models : response.data.data) || [];
+        return items.flatMap((item) => {
+            const name = format === "gemini" && typeof item?.name === "string" ? item.name.replace(/^models\//, "") : item?.id;
+            if (typeof name !== "string" || !name) return [];
+            const voices = item.capability_options?.voices;
+            const audioVoices = Array.isArray(voices) ? [...new Set(voices.filter((voice): voice is string => typeof voice === "string" && Boolean(voice.trim())))] : [];
+            return [{ name, ...(audioVoices.length ? { audioVoices } : {}) }];
+        }).sort((a, b) => a.name.localeCompare(b.name));
     } catch (error) {
         signal?.throwIfAborted();
         if (axios.isCancel(error)) throw error;

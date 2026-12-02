@@ -9,6 +9,7 @@ import { ImageSettingsPanel, imageQualityLabel, imageSizeLabel } from "@workbenc
 import { ModelPicker } from "@workbench/components/model-picker";
 import { VideoSettingsPanel, videoResolutionLabel, videoSecondsLabel, videoSizeLabel } from "@workbench/components/video-settings-panel";
 import { audioFormatLabel, audioSpeedLabel, audioVoiceLabel } from "@workbench/lib/audio-generation";
+import { audioModelSettings } from "@workbench/lib/audio-model-settings";
 import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { selectableModelsByCapability, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
 import { clampVideoSeconds, computeMediaSize, computeVideoSize } from "@workbench/lib/media-size";
@@ -78,7 +79,8 @@ function readPrompt(input: unknown) {
 function summary(kind: GenerationKind, config: AiConfig) {
     if (kind === "image") return `${imageQualityLabel(config.quality || "auto")} · ${imageSizeLabel(config.size || "auto")} · ${Math.max(1, Number(config.count) || 1)} 张`;
     if (kind === "video") return `${videoResolutionLabel(config.vquality)} · ${videoSizeLabel(config.videoSize)} · ${videoSecondsLabel(config.videoSeconds)}`;
-    return `${audioVoiceLabel(config.audioVoice)} · ${audioFormatLabel(config.audioFormat)} · ${audioSpeedLabel(config.audioSpeed)}`;
+    const { voice, format } = audioModelSettings(config, config.audioModel);
+    return `${audioVoiceLabel(voice)} · ${audioFormatLabel(format)} · ${audioSpeedLabel(config.audioSpeed)}`;
 }
 
 export function CreateAgentGenerationCard({ item, config, log, actions, onConfirm, onReject }: {
@@ -145,7 +147,7 @@ export function CreateAgentGenerationCard({ item, config, log, actions, onConfir
                             className="thin-scrollbar max-h-[min(560px,var(--radix-popover-content-available-height,70dvh))] w-[min(520px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-4">
                             {kind === "image" ? <ImageSettingsPanel config={panelConfig} onConfigChange={update} theme={theme} showTitle={false} className="w-full space-y-4" />
                                 : kind === "video" ? <VideoSettingsPanel config={panelConfig} onConfigChange={update} theme={theme} showTitle={false} className="w-full space-y-4" />
-                                    : <AudioSettingsPanel config={panelConfig} onConfigChange={update} theme={theme} showTitle={false} className="w-full space-y-4" />}
+                                    : <AudioSettingsPanel config={{ ...panelConfig, model: panelConfig.audioModel }} onConfigChange={update} theme={theme} showTitle={false} className="w-full space-y-4" />}
                         </PopoverContent>
                     </Popover>
                     <div className="ml-auto flex items-center gap-2">
