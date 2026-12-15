@@ -3,13 +3,14 @@ import type { ModelCapability } from "@infinite-canvas/shared/models";
 const VIDEO_KEYWORDS = ["video", "sora", "veo", "kling", "hailuo", "seedance", "vidu", "runway", "luma", "pixverse", "gemini-omni", "即梦", "可灵", "海螺"];
 const AUDIO_KEYWORDS = ["audio", "tts", "speech", "voice", "music", "sound", "suno", "lyria"];
 const IMAGE_KEYWORDS = ["seedream", "gpt-image", "image", "dall-e", "dalle", "imagen", "flux", "sdxl", "stable-diffusion", "midjourney", "t2i", "i2i", "nano-banana", "nano_banana", "nano banana", "nanobanana"];
+const FISH_AUDIO_MODEL = /^(?:fish-audio\/)?((?:s2\.1|s3)-pro-free)$/;
 
 /**
  * 按名称预选新增模型的用途，保存后的用途由用户选择决定。
  */
 export function guessCapability(name: string): ModelCapability {
     const value = name.toLowerCase();
-    if (/^(?:fish-audio\/)?s2\.1-pro-free$/.test(value)) return "audio";
+    if (FISH_AUDIO_MODEL.test(value)) return "audio";
     if (VIDEO_KEYWORDS.some((keyword) => value.includes(keyword))) return "video";
     if (AUDIO_KEYWORDS.some((keyword) => value.includes(keyword))) return "audio";
     if (IMAGE_KEYWORDS.some((keyword) => value.includes(keyword))) return "image";
@@ -27,7 +28,8 @@ export function defaultCallScriptId(name: string, capability: ModelCapability) {
     if (capability === "audio") {
         const value = name.toLowerCase();
         if (value === "mimo-v2.5-tts") return "mimo-v2.5-tts";
-        if (/^(?:fish-audio\/)?s2\.1-pro-free$/.test(value)) return "fish-audio-s2.1-pro-free";
+        const fishModel = value.match(FISH_AUDIO_MODEL)?.[1];
+        if (fishModel) return `fish-audio-${fishModel}`;
         return "openai-chat-audio";
     }
     return `openai-${capability}`;
